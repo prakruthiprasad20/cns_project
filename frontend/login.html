@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Login - CNS Project</title>
+    <link rel="stylesheet" href="style.css">
+
+    <!-- EmailJS library -->
+    <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+</head>
+
+<!-- Init EmailJS with your PUBLIC KEY -->
+<body onload="emailjs.init('PyRLF5WJqFkvTo9Zz')">
+
+<div class="container">
+    <h2>Login</h2>
+
+    <!-- Step 1: email + password -->
+    <div id="step1">
+        <label>Email:</label>
+        <input type="email" id="loginEmail">
+
+        <label>Password:</label>
+        <input type="password" id="loginPassword">
+
+        <button type="button" onclick="handlePasswordCheck()">Verify Password</button>
+    </div>
+
+    <!-- Step 2: OTP -->
+    <div id="step2" style="display:none;">
+        <label>Enter OTP:</label>
+        <input type="text" id="otpInput">
+
+        <button type="button" onclick="handleOtpCheck()">Verify OTP & Login</button>
+    </div>
+
+    <p><a href="register.html">New user? Register</a></p>
+</div>
+
+<script>
+    async function hashPassword(password) {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(password);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(hashBuffer))
+            .map(b => b.toString(16).padStart(2, '0'))
+            .join('');
+    }
+
+    let currentEmail = null;
+    let currentOtp = null;
+
+    // Step 1: check password via backend
+    async function handlePasswordCheck() {
+        const email = document.getElementById("loginEmail").value.trim();
+        const password = document.getElementById("loginPassword").value;
+
+        if (!email || !password) {
+            return alert("Enter email and password");
+        }
+
+        const passwordHash = await hashPassword(password);
+
+        const res = await fetch("http://localhost:3000/login", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ email, passwordHash })
+        });
+
+        const data = await res.json();
+
+        if (data.status !== "ok") {
+            return alert(data.msg || "Login error");
+        }
+
+        // Password correct → generate OTP on frontend
+        currentEmail = email;
+        currentOtp = String(Math.floor(100000 + Math.random() * 900000));
+
+        // Send the OTP email
+        sendOtpEmail(currentEmail, currentOtp);
+
+        alert("Password verified. OTP has been sent to your email.");
+
+        document.getElementById("step2").style.display = "block";
+    }
+
+    // Sends email using EmailJS
+    function sendOtpEmail(email, otp) {
+        console.log("Sending OTP", otp, "to", email);
+
+        emailjs.send("service_3v0sm8d", "template_s2g0tys", {
+            to_email: email,   // must match template variable
+            otp_value: otp     // must match template variable
+        }).then(function(response) {
+            console.log("OTP email sent ✔", response.status, response.text);
+        }, function(error) {
+            console.error("EmailJS error ❌", error);
+            alert("Error sending OTP email. Check console for details.");
+        });
+    }
+
+    // Step 2: check OTP
+    function handleOtpCheck() {
+        const enteredOtp = document.getElementById("otpInput").value.trim();
+
+        if (!enteredOtp) {
+            return alert("Enter OTP");
+        }
+
+        if (enteredOtp === currentOtp) {
+            alert("Login successful 🎉");
+            window.location.href = "dashboard.html";
+        } else {
+            alert("Incorrect OTP");
+        }
+    }
+</script>
+
+</body>
+</html>

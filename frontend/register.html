@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Registration - CNS Project</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+    <h2>Student Registration</h2>
+
+    <form onsubmit="handleRegister(event)">
+        <label>Name:</label>
+        <input type="text" id="name">
+
+        <label>Email:</label>
+        <input type="email" id="email">
+
+        <label>Phone:</label>
+        <input type="text" id="phone">
+
+        <label>Password:</label>
+        <input type="password" id="password">
+
+        <label>Confirm Password:</label>
+        <input type="password" id="cpassword">
+
+        <button type="submit">Register</button>
+
+        <p><a href="login.html">Already registered?</a></p>
+    </form>
+</div>
+
+<script>
+    // Hash password with SHA-256 for confidentiality
+    async function hashPassword(password) {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(password);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(hashBuffer))
+            .map(b => b.toString(16).padStart(2, '0'))
+            .join('');
+    }
+
+    async function handleRegister(event) {
+        event.preventDefault();
+
+        const name = document.getElementById("name").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const phone = document.getElementById("phone").value.trim();
+        const password = document.getElementById("password").value;
+        const cpassword = document.getElementById("cpassword").value;
+
+        if (!name || !email || !phone || !password) {
+            return alert("All fields are required");
+        }
+
+        if (password.length < 6) {
+            return alert("Password must be at least 6 characters");
+        }
+
+        if (password !== cpassword) {
+            return alert("Passwords do not match");
+        }
+
+        const passwordHash = await hashPassword(password);
+
+        const res = await fetch("http://localhost:3000/register", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ name, email, phone, passwordHash })
+        });
+
+        const data = await res.json();
+
+        if (data.status === "ok") {
+            alert("Registration successful!");
+            window.location.href = "login.html";
+        } else {
+            alert(data.msg || "Error while registering");
+        }
+    }
+</script>
+
+</body>
+</html>
